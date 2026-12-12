@@ -16,36 +16,15 @@ jobs:
     - name: Checkout repo
       uses: actions/checkout@v4
 
-    - name: Download project ZIP (resolve tmpfiles redirect)
+    - name: Extract project from ZIP
       run: |
-        echo "Step 1: Get the direct download URL from tmpfiles page..."
-        PAGE_URL="https://tmpfiles.org/wyA2D3X2PmtD/localjarvis-github-v2.zip"
-        DIRECT_URL=$(curl -sL "$PAGE_URL" | grep -oE 'href="https://tmpfiles.org/dl/[^"]+"' | head -1 | sed 's/href="//;s/"//')
-        echo "Direct URL: $DIRECT_URL"
-
-        if [ -z "$DIRECT_URL" ]; then
-          echo "ERROR: Could not find direct download URL"
-          exit 1
-        fi
-
-        echo "Step 2: Downloading ZIP..."
-        curl -L -o project.zip "$DIRECT_URL"
-        ls -la project.zip
-        file project.zip
-
-        if ! file project.zip | grep -q "Zip archive"; then
-          echo "ERROR: Downloaded file is not a ZIP"
-          head -c 500 project.zip
-          exit 1
-        fi
-
-    - name: Extract project
-      run: |
-        unzip -q project.zip
+        ls -la
+        echo "=== Extracting localjarvis-project.zip ==="
+        unzip -q localjarvis-project.zip
         cp -r localjarvis-github/. .
-        rm -rf localjarvis-github project.zip
+        rm -rf localjarvis-github localjarvis-project.zip
         echo "=== Project structure ==="
-        find . -maxdepth 2 -type f | grep -v "^./.git" | head -30
+        find . -maxdepth 2 -type f | grep -v "^./.git" | head -20
 
     - name: Set up JDK 17
       uses: actions/setup-java@v4
