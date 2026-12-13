@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout code
+    - name: Checkout repo
       uses: actions/checkout@v4
 
     - name: Set up JDK 17
@@ -31,9 +31,6 @@ jobs:
       with:
         gradle-version: '8.9'
 
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
-
     - name: Extract project from ZIP
       run: |
         ls -la
@@ -43,6 +40,9 @@ jobs:
         rm -rf localjarvis-github localjarvis-project.zip
         echo "=== Project structure ==="
         find . -maxdepth 2 -type f | grep -v "^./.git" | head -20
+
+    - name: Grant execute permission for gradlew
+      run: chmod +x gradlew
 
     - name: Build debug APK
       run: ./gradlew assembleDebug --no-daemon --console=plain
