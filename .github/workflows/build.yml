@@ -3,18 +3,36 @@ name: Build APK
 on:
   push:
     branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
 
     steps:
-    - name: Checkout repo
+    - name: Checkout code
       uses: actions/checkout@v4
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        java-version: '17'
+        distribution: 'temurin'
+
+    - name: Set up Android SDK
+      uses: android-actions/setup-android@v3
+      with:
+        packages: 'platform-tools platforms;android-35 build-tools;34.0.0 ndk;26.2.11394342'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v3
+      with:
+        gradle-version: '8.9'
+
+    - name: Grant execute permission for gradlew
+      run: chmod +x gradlew
 
     - name: Extract project from ZIP
       run: |
@@ -26,29 +44,44 @@ jobs:
         echo "=== Project structure ==="
         find . -maxdepth 2 -type f | grep -v "^./.git" | head -20
 
-    - name: Set up JDK 17
-      uses: actions/setup-java@v4
-      with:
-        java-version: '17'
-        distribution: 'temurin'
-
-    - name: Set up Android SDK
-      uses: android-actions/setup-android@v3
-      with:
-        packages: 'platform-tools platforms;android-36 build-tools;36.0.0 ndk;26.2.11394342'
-
-    - name: Setup Gradle
-      uses: gradle/actions/setup-gradle@v3
-      with:
-        gradle-version: "8.9"
-
-    - name: Grant execute permission for gradlew
-      run: chmod +x gradlew
-
     - name: Build debug APK
       run: ./gradlew assembleDebug --no-daemon --console=plain
 
-    - name: Upload debug APK
+    - name: Sign debug APK with apksigner
+      run: |
+        # Create a debug keystore (same as Android Studio default)
+        keytool -genkeypair \
+          -keystore debug.keystore \
+          -storepass android \
+          -keypass android \
+          -alias androiddebugkey \
+          -keyalg RSA \
+          -keysize 2048 \
+          -validity 10000 \
+          -dname "CN=Android Debug,O=Android,C=US"
+
+        # Find the built APK
+        APK=$(find app/build/outputs/apk/debug -name "*.apk" | head -1)
+        echo "Found APK: $APK"
+
+        # Sign with apksigner (v1+v2+v3)
+        APKSIGNER=$(find $ANDROID_SDK_ROOT/build-tools -name apksigner | head -1)
+        echo "Using apksigner: $APKSIGNER"
+
+        $APKSIGNER sign \
+          --ks debug.keystore \
+          --ks-pass pass:android \
+          --key-pass pass:android \
+          --ks-key-alias androiddebugkey \
+          --v1-signing-enabled true \
+          --v2-signing-enabled true \
+          --v3-signing-enabled true \
+          "$APK"
+
+        echo "=== Verify signature ==="
+        $APKSIGNER verify --verbose "$APK" | head -10
+
+    - name: Upload signed debug APK
       uses: actions/upload-artifact@v4
       with:
         name: LocalJarvis-debug-apk
